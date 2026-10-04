@@ -46,7 +46,7 @@ function initFragCalc(){
 		if (state.target < state.current) state.target = state.current;
 
 		// The template renders the icons (the student's Eleph among them) into the hidden controls row, and ItemCards with a
-		// quantity: the quantity's pill, the icon, and the item's name unless the card leaves it out
+		// quantity: a card holding the quantity's pill, the icon, and the item's name unless the card leaves it out
 		var icon = function(name, css_class){
 			return fragCalcImage(table.find(".fragcalc-icons .icon-"+name).find("img, .lazy-image-placeholder").first()).addClass('mw-no-invert '+css_class);
 		};
@@ -155,7 +155,7 @@ function fragCalcRankTitle(ranks, rank){
 // A copy of one of the template's ItemCards for another quantity, with the whole number in a tooltip where it's shortened
 function fragCalcCard(card, value){
 	var quantity = fragCalcQuantity(value);
-	return card.clone().filter('.item-quantity').text(quantity).attr('title', (quantity == String(value)) ? null : value.toLocaleString('en')).end();
+	return card.clone().find('.item-quantity').text(quantity).attr('title', (quantity == String(value)) ? null : value.toLocaleString('en')).end();
 }
 
 

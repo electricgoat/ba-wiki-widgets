@@ -249,8 +249,10 @@ test('prices, credits and the price afterwards are ItemCards with a quantity, as
     await open();
     const script = await cards();
     assert.deepEqual(script.slice(0, 5), template.slice(0, 5));
-    // The summary's cards match the template's, around text the script writes its own way
-    const summaryCards = html => html.match(/<span class="item-quantity"[\s\S]*?<\/span><span class="ba-template-itemcard"[\s\S]*?<\/span>(<a [^>]*>[^<]*<\/a>)?/g);
+    // The summary's cards (the credits and the price afterwards) match the template's, around text the script writes its
+    // own way. A card is one element, holding the pill, the icon and the name
+    const summaryCards = html => html.match(/<span class="itemcard[^"]*">[\s\S]*?<\/a><\/span>(?:<a [^>]*>[^<]*<\/a>)?<\/span>/g);
+    assert.equal(summaryCards(template[5])?.length, 2);
     assert.deepEqual(summaryCards(script[5]), summaryCards(template[5]));
 
     // A quantity ItemCard shortens comes with the whole number
