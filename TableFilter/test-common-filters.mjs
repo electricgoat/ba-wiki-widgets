@@ -133,3 +133,79 @@ export async function testCommonFilters({send, evaluate, origin}) {
     assert.equal(await evaluate(`Array.from(document.querySelectorAll('img')).filter(img => img.style.borderWidth === '4px').length`), 0, 'Clearing filters must clear highlights');
     console.log('PASS: character, banner and gift exclusions; phrases, punctuation, Unicode, aliases, keywords, toggles, URLs and gift highlights.');
 }
+
+// Character rows with skill data as Module:SkillFilter writes it: data-targets (EX, Normal, Passive and Sub)
+// and data-effects-<slot>, and the advanced filters' toggles. "nodata" is a character without skill data;
+// the header row sits in tbody, as before tablesorter moves it.
+const skillRows = [
+    ['stunex', 'gehenna', 'MultiTarget,SingleTarget,,', {ex: 'Stun,Attack Decrease', passive: 'Attack Increase'}],
+    ['stunnormal', 'trinity', 'SingleTarget,MultiTarget,,', {normal: 'Stun', sub: 'Defense Increase'}],
+    ['healer', 'trinity', ',,,', {ex: 'Healing', normal: 'Healing', passive: 'Healing Increase'}],
+    ['plain', 'gehenna', 'SingleTarget,SingleTarget,,', {}],
+    ['nodata', 'trinity', null, {}]
+];
+const skillToggles = ['skill-ex', 'skill-normal', 'skill-passive', 'skill-sub', 'target-singletarget', 'target-multitarget',
+    'effect-stun', 'effect-healing', 'effect-attackincrease', 'effect-defenseincrease'];
+
+export function skillFilterFixture() {
+    const rows = skillRows.map(([id, school, targets, effects]) => `<tr data-test-row="${id}" data-school="${school}"` +
+        (targets === null ? '' : ` data-targets="${targets}"`) +
+        Object.entries(effects).map(([slot, list]) => ` data-effects-${slot}="${escape(list)}"`).join('') +
+        `><td></td><td>${id}</td></tr>`);
+    return `<!doctype html><meta charset="utf-8"><style>.hidden {display:none}</style>
+<div id="table-filter" data-target="charactertable"><div class="controls controls-search"></div>
+<div class="controls"><span data-toggle="school-gehenna">gehenna</span><span data-toggle="school-trinity">trinity</span></div>
+<div class="controls-advanced mw-collapsible mw-collapsed"><div class="mw-collapsible-content">
+<div class="controls">${skillToggles.map(toggle => `<span data-toggle="${toggle}">${toggle}</span>`).join('')}</div></div></div></div>
+<table id="charactertable"><tbody><tr data-test-row="header"><th></th><th>Name</th></tr>${rows.join('')}</tbody></table>
+<script>window.mw = {loader: {state: function() {}, using: function() { return Promise.resolve(); }}};</script>
+<script src="/events/upstream/jquery.js"></script>
+<script>$('#charactertable').data('tablesorter', {config: {sortList: []}});
+$.fn.makeCollapsible = function() { return this.each(function() { const $c = $(this);
+    if (!$c.data('mw-collapsible')) $c.data('mw-collapsible', {expand: function() { $c.removeClass('mw-collapsed'); }}); }); };</script>
+<script src="/tablefilter.js"></script><script>$(function() {window.filterTestReady = true;});</script>`;
+}
+
+export async function testSkillFilters({send, evaluate, origin}) {
+    let run = 0;
+    async function load(hash = '') {
+        await send('Page.navigate', {url: `${origin}/filter-test/skills?run=${++run}${hash}`});
+        await evaluate(`new Promise((resolve, reject) => {
+            const start = Date.now(); const timer = setInterval(() => {
+                if (window.filterTestReady) { clearInterval(timer); resolve(true); }
+                else if (Date.now() - start > 8000) { clearInterval(timer); reject(new Error('Filter initialization timeout')); }
+            }, 25);
+        })`);
+    }
+    const visible = () => evaluate(`Array.from(document.querySelectorAll('[data-test-row]')).filter(row => getComputedStyle(row).display !== 'none').map(row => row.dataset.testRow)`);
+    const select = toggles => evaluate(`$('#table-search').trigger('blur');
+        $('#table-filter .controls > span.active').each(function() { $(this).trigger('click'); });
+        ${JSON.stringify(toggles)}.forEach(toggle => $('[data-toggle="' + toggle + '"]').trigger('click'))`);
+    console.log('Checking skill filters');
+    await load();
+    for (const [toggles, expected, message] of [
+        [['effect-stun'], ['header', 'stunex', 'stunnormal'], 'An effect on any skill'],
+        [['effect-stun', 'skill-ex'], ['header', 'stunex'], 'Skill type and effect on the same skill'],
+        [['effect-stun', 'target-singletarget'], ['header'], 'Damage targets and effect on the same skill'],
+        [['effect-stun', 'target-multitarget'], ['header', 'stunex', 'stunnormal'], 'Damage targets per skill'],
+        [['effect-healing', 'effect-defenseincrease'], ['header', 'stunnormal', 'healer'], 'Any selected effect'],
+        [['skill-ex', 'skill-sub', 'effect-defenseincrease'], ['header', 'stunnormal'], 'Any selected skill type'],
+        [['skill-sub'], ['header', 'stunex', 'stunnormal', 'healer', 'plain'], 'Characters without skill data are hidden'],
+        [['school-gehenna', 'effect-stun'], ['header', 'stunex'], 'Skill filters combine with the other toggles'],
+        [[], ['header', 'stunex', 'stunnormal', 'healer', 'plain', 'nodata'], 'No filters']
+    ]) {
+        await select(toggles);
+        assert.deepEqual(await visible(), expected, message + ': ' + toggles.join(' '));
+    }
+    await evaluate(`$('#table-search').trigger('focus').val('effect:stun skill:ex').trigger('input')`);
+    assert.deepEqual(await visible(), ['header', 'stunex'], 'Typed skill filters');
+    assert.equal(await evaluate(`$('[data-toggle="effect-stun"]').hasClass('active') && $('[data-toggle="skill-ex"]').hasClass('active')`), true);
+    assert.equal(await evaluate(`$('.controls-advanced').hasClass('mw-collapsed')`), true, 'Typing leaves the advanced filters as they are');
+    await load('#effect-healing_skill-ex');
+    assert.deepEqual(await visible(), ['header', 'healer'], 'Skill filter URLs must restore the selection');
+    assert.equal(await evaluate(`$('.controls-advanced').hasClass('mw-collapsed')`), false, 'Skill filter URLs open the advanced filters');
+    assert.equal(await evaluate(`$('[data-toggle="effect-healing"]').attr('aria-pressed')`), 'true', 'Restored toggles are pressed');
+    await load('#school-trinity');
+    assert.equal(await evaluate(`$('.controls-advanced').hasClass('mw-collapsed')`), true, 'Other filter URLs leave the advanced filters closed');
+    console.log('PASS: skill filters: effects, skill types and damage targets on one skill, any value within a selection, rows without skill data, header rows, typed filters, URLs and the advanced filters toggle.');
+}

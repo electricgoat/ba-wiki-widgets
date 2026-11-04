@@ -8,7 +8,7 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import './build-preview.mjs';
-import { commonFilterFixture, testCommonFilters } from '../test-common-filters.mjs';
+import { commonFilterFixture, testCommonFilters, skillFilterFixture, testSkillFilters } from '../test-common-filters.mjs';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(dir);
@@ -18,10 +18,10 @@ const browserPath = process.env.EVENT_TEST_BROWSER || [
 ].find(file => fs.existsSync(file));
 assert(browserPath, 'Set EVENT_TEST_BROWSER to a Chrome/Edge executable.');
 const server = http.createServer((req, res) => {
-    const fixture = req.url.match(/^\/filter-test\/(charactertable|bannertable|gifttable)(?:\?|$)/);
+    const fixture = req.url.match(/^\/filter-test\/(charactertable|bannertable|gifttable|skills)(?:\?|$)/);
     if (fixture) {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.end(commonFilterFixture(fixture[1]));
+        res.end(fixture[1] === 'skills' ? skillFilterFixture() : commonFilterFixture(fixture[1]));
         return;
     }
     const file = path.resolve(root, '.' + decodeURIComponent(req.url.split('?')[0]));
@@ -339,6 +339,7 @@ try {
     const mobile = await send('Page.captureScreenshot', {format: 'png'});
     fs.writeFileSync(path.join(dir, 'preview-mobile.png'), Buffer.from(mobile.data, 'base64'));
     await testCommonFilters({send, evaluate, origin: new URL(base).origin});
+    await testSkillFilters({send, evaluate, origin: new URL(base).origin});
     assert.deepEqual(errors, [], 'No browser JavaScript exceptions');
     console.log(`PASS: ${snapshot.length} source periods, ${allKeys.length} rows; separate Decagrammaton parts, defaults, names, quoted phrases, exclusions, release toggles, regional sorting, headers, URLs, anchor navigation, keyboard, delayed sorter, and mobile layout.`);
 } finally {

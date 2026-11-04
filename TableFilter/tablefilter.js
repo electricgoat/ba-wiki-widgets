@@ -153,6 +153,52 @@ function wholeWordSearchRegex(value) {
     return new RegExp(start + escaped + end, 'i');
 }
 
+// Skill filters (the character tables' advanced filters). As in the game's skill filter, a row passes
+// when one of its skill slots passes the skill type, damage target and effect selections together, any
+// selected value being enough within a selection.
+const skillSlots = ['ex', 'normal', 'passive', 'sub'];
+const skillGroups = ['skill', 'target', 'effect'];
+const rowSkills = new WeakMap();
+
+// An effect name as a filter value, as Module:SkillFilter writes the effect toggles: in NFKC and lower
+// case, without ASCII characters other than letters and digits.
+function effectValue(name) {
+    return normalizeSearchText(name).replace(/[^0-9a-z\u0080-\uffff]/g, '');
+}
+
+// Each slot's damage target count and effects, from data-targets and data-effects-<slot>.
+function skillsOf(row) {
+    if (!rowSkills.has(row)) {
+        const targets = (row.getAttribute('data-targets') || '').split(',');
+        rowSkills.set(row, skillSlots.map((slot, i) => ({
+            slot,
+            target: normalizeSearchText(targets[i] || ''),
+            effects: new Set((row.getAttribute('data-effects-' + slot) || '').split(',').filter(Boolean).map(effectValue))
+        })));
+    }
+    return rowSkills.get(row);
+}
+
+function matchSkills(row, groups) {
+    const [slots, targets, effects] = skillGroups.map(group => groups[group]);
+    if (!slots && !targets && !effects) return true;
+    // Header rows pass; a character without skill data doesn't.
+    if (!row.hasAttribute('data-targets')) return !row.querySelector('td');
+    return skillsOf(row).some(skill => (!slots || slots.has(skill.slot)) &&
+        (!targets || targets.has(skill.target)) &&
+        (!effects || Array.from(effects).some(effect => skill.effects.has(effect))));
+}
+
+// Opens the advanced filters, a collapsible that MediaWiki may not have set up yet.
+function showAdvancedFilters() {
+    const $advanced = $('#table-filter .controls-advanced.mw-collapsed');
+    if (!$advanced.length) return;
+    mw.loader.using('jquery.makeCollapsible').then(function() {
+        $advanced.makeCollapsible();
+        if ($advanced.hasClass('mw-collapsed')) $advanced.data('mw-collapsible').expand();
+    });
+}
+
 
 $(document).ready(function() {
     if ($("#table-filter").data('target') === 'eventtable') {
@@ -380,6 +426,7 @@ function initTableFilters() {
         }
     }
     tableFilters = initialFilters;
+    if (tableFilters.some(f => f.type === 'param' && skillGroups.includes(f.group))) showAdvancedFilters();
 
 
     // Event handlers
@@ -409,7 +456,7 @@ function initTableFilters() {
         const toggle = $(this).attr('data-toggle');
         const [group, value] = toggle.split('-');
         const active = tableFilters.some(f => f.type === 'param' && f.group === group && f.value === value);
-        $(this).toggleClass('active', active).toggleClass('inactive', !active);
+        $(this).toggleClass('active', active).toggleClass('inactive', !active).attr('aria-pressed', String(active));
     });
 }
 
@@ -489,7 +536,7 @@ function tableTextFilter(searchStr) {
         const toggle = $(this).attr('data-toggle');
         const [group, value] = toggle.split('-');
         const active = tableFilters.some(f => f.src === 'quickfilter' && f.group === group && f.value === value);
-        $(this).toggleClass('active', active).toggleClass('inactive', !active);
+        $(this).toggleClass('active', active).toggleClass('inactive', !active).attr('aria-pressed', String(active));
     });
 
     updateFiltersUI();
@@ -587,6 +634,15 @@ function updateFiltersUI() {
         return;
     }
 
+    // Collect all filters by group
+    const filteredGroups = {};
+    for (const f of tableFilters) {
+        if (f.type === 'param' || f.type === 'keyword') {
+            if (!filteredGroups[f.group]) filteredGroups[f.group] = new Set();
+            filteredGroups[f.group].add(f.value);
+        }
+    }
+
     // Apply filtering to table
     $table.find("tr").each(function () {
         if ($(this).closest('thead').length) return;
@@ -594,22 +650,15 @@ function updateFiltersUI() {
         const textSearchCell = $(this).find("td").eq(textSearchCellIndex);
         const cellText = normalizeSearchText(textSearchCell.text());
 
-        // Collect all filters by group
-        const filteredGroups = {};
-        for (const f of tableFilters) {
-            if (f.type === 'param' || f.type === 'keyword') {
-                if (!filteredGroups[f.group]) filteredGroups[f.group] = new Set();
-                filteredGroups[f.group].add(f.value);
-            }
-        }
-        
         // Check param filters (additive within group)
         for (const group in filteredGroups) {
+            if (skillGroups.includes(group)) continue;
             if (!matchConditional(this, group, filteredGroups[group])) {
                 showRow = false;
                 break;
             }
         }
+        if (showRow && !matchSkills(this, filteredGroups)) showRow = false;
 
         if (tableFilters.some(f => f.type === 'exclude' && cellText.includes(f.value))) showRow = false;
 
@@ -698,7 +747,7 @@ function affinityCompare(rowVal, op, val) {
     if (rowIdx === -1 || valIdx === -1) return false;
     if (op === '>') return rowIdx > valIdx;
     if (op === '>=') return rowIdx >= valIdx;
-    if (op === '<') return rowIdx < valIdx;z
+    if (op === '<') return rowIdx < valIdx;
     if (op === '<=') return rowIdx <= valIdx;
     return rowIdx === valIdx;
 }
