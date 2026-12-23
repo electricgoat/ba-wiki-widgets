@@ -255,7 +255,11 @@ function initStats(scope, statTable, id){
 		statCalc[id].gear.table_id = 'geartable-'+id;
 		gear_table.attr('id',statCalc[id].gear.table_id);
 
-		statCalc[id].gear.stats[stats_list_map[gear_table.attr('data-stat-t1')]] = !isNaN(parseInt(gear_table.attr('data-stat-t1-value'))) ? parseInt(gear_table.attr('data-stat-t1-value')) : 0;
+		['data-stat-t1', 'data-stat-t1-2'].forEach(function (attribute){
+			var stat = stats_list_map[gear_table.attr(attribute)];
+			var value = parseInt(gear_table.attr(attribute+'-value'));
+			if (typeof stat !== 'undefined' && !isNaN(value)) statCalc[id].gear.stats[stat] = (statCalc[id].gear.stats[stat] || 0) + value;
+		});
 	}
 
 	statCalc[id].affection = {};
