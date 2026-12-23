@@ -41,7 +41,7 @@
                 };
                 // by default, the first reply option is selected
                 if (option_num === 0) {
-                	option.click();
+                	story_option_click(group_num, option_num + 1);
                 }
             });
         });

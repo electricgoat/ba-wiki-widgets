@@ -28,14 +28,21 @@
 		}
 	});
 	
+	// skip buttons in a link that leaves the page or in an #autoedit: the click would trigger those too
+	function click_buttons(server) {
+		$(".server-toggle-" + server + "-button").each(function(i, button) {
+			if (!button.closest("a[href]:not([href^='#']), .autoedit-trigger")) {
+				button.click();
+			}
+		});
+	}
+	
 	function main() {
 		const STORAGE_KEY = 'default-server-' + mw.config.get('wgTitle');
 		let server = localStorage.getItem(STORAGE_KEY);
 		if (server) {
 			if (server === "jp" || server === "gl") {
-				$(".server-toggle-" + server + "-button").each(function(i, button) {
-					button.click();
-				});
+				click_buttons(server);
 			} else {
 				// invalid value; purge it just in case something bad broke it
 				localStorage.removeItem(STORAGE_KEY);
@@ -60,9 +67,7 @@
 					no_recurse = true;
 					localStorage.setItem(STORAGE_KEY, current_server);
 					// switch to this server everywhere else
-					$(".server-toggle-" + current_server + "-button").each(function(i, button) {
-						button.click();
-					});
+					click_buttons(current_server);
 					no_recurse = false;
 				});
 			});

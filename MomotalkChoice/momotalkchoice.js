@@ -3,6 +3,9 @@
     // specifies what to do after the user clicks on a sensei reply option
     function momotalk_option_click(group_num, option_num) {
         const container = document.getElementById("momotalk-sensei-option-group-" + group_num);
+        if (container == null) {
+        	return;
+        }
         container.querySelectorAll('.momotalk-reply-option').forEach((option, num) => {
 			const index = num + 1;
             // note that addClass and removeClass become nop if the corresponding jquery objects don't exist
@@ -43,7 +46,7 @@
                 };
                 // by default, the first reply option is selected
                 if (option_num === 0) {
-                	option.click();
+                	momotalk_option_click(group_num, option_num + 1);
                 }
             });
         });
