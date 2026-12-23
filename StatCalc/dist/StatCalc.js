@@ -1,4 +1,4 @@
-/* Built from calc.js, table.js, chart.js, affection.js, potential.js, init.js in https://github.com/electricgoat/ba-wiki-widgets */
+/* Built from calc.js, table.js, chart.js, affection.js, potential.js, engrave.js, init.js in https://github.com/electricgoat/ba-wiki-widgets */
 /* Character stat calc - start */
 const level_cap = 90;
 const max_tier = [4, 10, 10, 10, 2]; // Max tier for Weapon, Equipment 1, 2, 3, Gear
@@ -155,7 +155,8 @@ function equipmentControl(index, item){
 			}
 		}
 		else {
-			var imgsrc = item.image.split('/');
+			// A quote in the page's image address would end the attributes it goes into
+			var imgsrc = item.image.replace(/"/g, '%22').split('/');
 			filename = imgsrc.pop();
 			hash = imgsrc.pop();
 		}
@@ -266,6 +267,9 @@ function initStats(scope, statTable, id){
 	statCalc[id].potential = {};
 	statCalc[id].potential.level = {};
 	statCalc[id].potential.bonus = {};
+
+	statCalc[id].engrave = {};
+	statCalc[id].engrave.bonus = {};
 
 	statCalc[id].current = {};
 
@@ -416,28 +420,32 @@ function statTableRecalc(statTable){
 													statName,
 													statCalc[id].stats[statName+'_min'],
 													statCalc[id].stats[statName+'_max'],
-													statCalc[id].equipment.bonus[statName+'%'],
-													statCalc[id].equipment.bonus[statName] + statCalc[id].weapon.bonus[statName] + statCalc[id].affection.bonus[statName] + ((statCalc[id].gear.bonus[statName] !== undefined)?statCalc[id].gear.bonus[statName]:0) + ((statCalc[id].potential.bonus[statName] !== undefined)?statCalc[id].potential.bonus[statName]:0),
+													sumBonus(id, statName+'%'),
+													sumBonus(id, statName)
 												);
 		statTable.find(".stat-"+statName).html(statCalc[id].current[statName] );
 	});
 
-	['crit_damage', 'crit_rate', 'accuracy', 'evasion', 'cc_str', 'cc_res', 'crit_res', 'critdamage_res', 'healing_inc', 'attack_speed', 'stability'].forEach(function (statName){
-		statCalc[id].current[statName] = addBonus( statCalc[id].stats[statName],
-													statCalc[id].equipment.bonus[statName+'%'] + statCalc[id].gear.bonus[statName+'%'],
-													statCalc[id].equipment.bonus[statName] + statCalc[id].gear.bonus[statName] );
+	['crit_damage', 'crit_rate', 'accuracy', 'evasion', 'cc_str', 'cc_res', 'crit_res', 'critdamage_res', 'healing_inc', 'attack_speed', 'stability', 'regen_cost'].forEach(function (statName){
+		statCalc[id].current[statName] = addBonus( statCalc[id].stats[statName], sumBonus(id, statName+'%'), sumBonus(id, statName) );
 		statTable.find(".stat-"+statName).html(statCalc[id].current[statName]);
 	});
 
 
 	//secondary values
 	statCalc[id].stats.damage_floor = statCalc[id].stats.stability * 10000 / (statCalc[id].stats.stability + 1000) + 2000;
-	statCalc[id].stats.one_cost_time = 10000 / statCalc[id].stats.regen_cost;
+	statCalc[id].stats.one_cost_time = 10000 / statCalc[id].current.regen_cost;
 
 
 	statTable.find("[class^=stat-]").each(function () {
 		$(this).attr("title", statTooltip(id, $(this).attr('class').match (/(^|\s)stat-\S+/g)[0].substring(5)));
 	});
+}
+
+
+// Everything that adds to a stat, or to its percentage (statName+'%')
+function sumBonus(id, statName){
+	return ['equipment', 'gear', 'weapon', 'affection', 'potential', 'engrave'].reduce(function (sum, source){return sum + (statCalc[id][source].bonus[statName] || 0);}, 0);
 }
 
 
@@ -450,11 +458,16 @@ function statTooltip(id, statName){
 	tooltip += (typeof statCalc[id].gear.bonus[statName] !== 'undefined' && statCalc[id].gear.bonus[statName] > 0) ? '\r\nGear: ' + statCalc[id].gear.bonus[statName] : '';
 	tooltip += (typeof statCalc[id].weapon.bonus[statName] !== 'undefined' && statCalc[id].weapon.bonus[statName] > 0) ? '\r\nWeapon: ' + statCalc[id].weapon.bonus[statName] : '';
 	tooltip += (typeof statCalc[id].affection.bonus[statName] !== 'undefined' && statCalc[id].affection.bonus[statName] > 0) ? '\r\nAffection: ' + statCalc[id].affection.bonus[statName] : '';
-	tooltip += (typeof statCalc[id].potential.bonus[statName] !== 'undefined' && statCalc[id].potential.bonus[statName] > 0) ? '\r\Potential: ' + statCalc[id].potential.bonus[statName] : '';
+	tooltip += (typeof statCalc[id].potential.bonus[statName] !== 'undefined' && statCalc[id].potential.bonus[statName] > 0) ? '\r\nPotential: ' + statCalc[id].potential.bonus[statName] : '';
+	tooltip += (typeof statCalc[id].engrave.bonus[statName] !== 'undefined' && statCalc[id].engrave.bonus[statName] > 0) ? '\r\nMindscape Bloom: ' + statCalc[id].engrave.bonus[statName] : '';
 
-	if (stats_list.indexOf(statName) < 4)
+	if (statName in rarity_bonus) {
+		var flat_total = totalStat(statCalc[id].stats.level, statCalc[id].stats.rarity, statName, statCalc[id].stats[statName+'_min'], statCalc[id].stats[statName+'_max'], 0, sumBonus(id, statName));
 		tooltip += (statCalc[id].equipment.bonus[statName+'%'] > 0) ? '\r\nEquipment: ' + statCalc[id].equipment.bonus[statName+'%']+'%'
-		+ ' ('+ (parseInt(totalStat(statCalc[id].stats.level, statCalc[id].stats.rarity, statName, statCalc[id].stats[statName+'_min'], statCalc[id].stats[statName+'_max'], statCalc[id].equipment.bonus[statName+'%'], statCalc[id].equipment.bonus[statName] + statCalc[id].weapon.bonus[statName] + statCalc[id].affection.bonus[statName] + statCalc[id].gear.bonus[statName]))-parseInt(totalStat(statCalc[id].stats.level, statCalc[id].stats.rarity, statName, statCalc[id].stats[statName+'_min'], statCalc[id].stats[statName+'_max'], 0, statCalc[id].equipment.bonus[statName] + statCalc[id].weapon.bonus[statName] + statCalc[id].affection.bonus[statName] + statCalc[id].gear.bonus[statName]))) +')' : '';
+		+ ' ('+ (addBonus( flat_total, statCalc[id].equipment.bonus[statName+'%'], 0 ) - flat_total) +')' : '';
+		tooltip += (statCalc[id].engrave.bonus[statName+'%'] > 0) ? '\r\nMindscape Bloom: ' + statCalc[id].engrave.bonus[statName+'%']+'%'
+		+ ' ('+ (addBonus( flat_total, statCalc[id].engrave.bonus[statName+'%'], 0 ) - flat_total) +')' : '';
+	}
 	else
 		tooltip += (statCalc[id].equipment.bonus[statName+'%'] > 0) ? '\r\nEquipment: ' + statCalc[id].equipment.bonus[statName+'%']+'%'
 		+ ' ('+ (addBonus( statCalc[id].stats[statName], statCalc[id].equipment.bonus[statName+'%'], 0 )) +')' : '';
@@ -468,15 +481,13 @@ function statTooltip(id, statName){
 
 
 function totalStat(level,rarity,statName,val1,val100,bonus_percent,bonus_flat){
-	var stat_value = calcStat(level,rarity,statName,val1,val100);
-	stat_value = (stat_value+bonus_flat)*(1 + bonus_percent/100);
-
-	return Math.ceil(stat_value);
+	return addBonus(calcStat(level,rarity,statName,val1,val100), bonus_percent, bonus_flat);
 }
 
 
+// Multiplied in whole 1/10000, as sums of percentages like 0.29 aren't exact and rounding up would add 1
 function addBonus(stat_value,bonus_percent,bonus_flat){
-	return Math.ceil((stat_value+bonus_flat)*(1 + bonus_percent/100));
+	return Math.ceil((stat_value+bonus_flat) * (10000 + Math.round(bonus_percent*100)) / 10000);
 }
 
 
@@ -627,6 +638,13 @@ function initStatChart(){
 		controlsTable.find(".affection-controls > .affection input").on("change", function(){affectionChartUpdate($(this).closest("div.affection"));affectionRecalc();statTablesRecalc();});
 		controlsTable.find(".affection-icon").on("click", function(){affectionChartToggle($(this).closest("div.affection"));affectionRecalc();statTablesRecalc();});
 
+		// Engrave, up to the highest level of any row
+		var engrave = controlsTable.find(".affection-controls > .engrave");
+		var engrave_cap = Math.max.apply(null, $(".statchart .engrave").map(function(){return $(this).attr('data-max-level');}).get().concat(0));
+		engrave.append('<input type="number" value="'+engrave_cap+'" step="1" min="0" max="'+engrave_cap+'">');
+		engrave.find("input").on("change", function(){engrave.addClass('active').removeClass('inactive');engraveChartLevel(inputNumber($(this), 0, engrave_cap, engrave_cap, true));statTablesRecalc();});
+		engrave.find(".engrave-icon").on("click", function(){engrave.toggleClass('active inactive');engraveChartLevel(engrave.hasClass("inactive") ? 0 : engrave.find("input").val());statTablesRecalc();});
+
 		bindStatControls(controlsTable);
 	 }
 
@@ -637,6 +655,7 @@ function initStatChart(){
 		$(this).attr('id',id);
 
 		initStats($(this), $(this), id);
+		statCalc[id].engrave.levels = engraveLevels($(this).find(".engrave"));
 
 		if (!hasNull(statCalc[id].stats))
 		{
@@ -735,6 +754,12 @@ function affectionChartLevel (type, level){
 		else for (var i = 0; i < statCalc[id].affection.alt_level.length; i++) statCalc[id].affection.alt_level[i] = level;
 	});
 }
+
+
+// Every row's Engrave level, each counting no more levels than its student has
+function engraveChartLevel (level){
+	Object.keys(statCalc).forEach(function (id){engraveLink(id, statCalc[id].engrave.levels, level);});
+}
 /* Character stat chart - end */
 
 /* Character affection table - start */
@@ -788,7 +813,7 @@ function affectionChange (affectionTable, level, call_statCalc){
 	var effective_bonus = affectionGetBonus(affectionTable.attr('data-character-id'), level);
 
 	$.each( effective_bonus, function(stat_name, stat_value){
-		html_out += '<b>' + stat_name + '</b>' + ' +' + stat_value + ', ';
+		html_out += $('<b>').text(stat_name).prop('outerHTML') + ' +' + stat_value + ', ';
 	});
 
 	affection_data[affectionTable.attr('data-character-id')].current = effective_bonus;
@@ -1000,10 +1025,87 @@ function potentialChange (potentialtable, stat_name, level){
 }
 /* Character potential table - end */
 
+/* Character engrave table - start */
+const engrave_start = 0;
+
+var engrave_data = {};
+var engraveTableCounter = 0;
+
+
+function initEngraveTable(){
+	$(".character-engravetable").each(function(){
+		var table = $(this);
+		var id = 'engravetable-'+(++engraveTableCounter);
+		$(this).attr('id',id);
+
+		var levels = engraveLevels($(this));
+		engrave_data[id] = {'levels': levels};
+
+		$(this).find(".engrave-level").html('<input type="number" value="'+engrave_start+'" step="1" min="0" max="'+levels.length+'" />');
+		$(this).find(".engrave-level input").on("input change", function(event){engraveChange(table, inputNumber($(this), 0, levels.length, engrave_data[id].level, event.type == 'change'));});
+		$(this).find(".level").not(".tbd").on("click", function(){table.find(".engrave-level input").val($(this).attr('data-level')); engraveChange(table, parseInt($(this).attr('data-level')));});
+
+		engraveChange($(this), engrave_start);
+	});
+}
+
+
+function engraveChange (engraveTable, level){
+	var data = engrave_data[engraveTable.attr('id')];
+	data.level = level;
+
+	engraveTable.find(".engrave-total").html($.map(engraveTotals(data.levels, level), function(total, stat_name){
+		return $('<b>').text(stat_name).prop('outerHTML') + (('' in total) ? ' +' + total[''] : '') + (('%' in total) ? ' +' + total['%']/100 + '%' : '');
+	}).join(', '));
+
+	//update StatCalc if present
+	if (typeof statCalc['statTable-1'] !== 'undefined') {
+		engraveLink('statTable-1', data.levels, level);
+		statTableRecalc($(".character-stattable"));
+	}
+}
+
+
+// The bonuses of each level students can reach, from the element's "HP +37;Attack +0.29%;" list of levels
+function engraveLevels (element){
+	return (element.attr('data-engrave') || '').replace(/;$/, '').split(';').slice(0, parseInt(element.attr('data-max-level'))).map(function (bonuses){
+		return bonuses.split(', ').map(function (bonus){return /^(.+) \+([\d.]+)(%?)$/.exec(bonus);}).filter(Boolean);
+	});
+}
+
+
+// Every stat the levels give, with what it adds up to at a level: a flat total ('') and a percentage ('%', in 1/100 of a percent)
+function engraveTotals (levels, level){
+	var totals = {};
+
+	levels.forEach(function (bonuses, index){
+		bonuses.forEach(function (bonus){
+			var stat_name = bonus[1], unit = bonus[3];
+			if (typeof totals[stat_name] == 'undefined') totals[stat_name] = {};
+			if (typeof totals[stat_name][unit] == 'undefined') totals[stat_name][unit] = 0;
+			if (index < level) totals[stat_name][unit] += Math.round(bonus[2] * (unit ? 100 : 1));
+		});
+	});
+
+	return totals;
+}
+
+
+// Passes a level's totals to a stat table, for the stats it has
+function engraveLink (id, levels, level){
+	$.each(engraveTotals(levels, level), function(stat_name, total){
+		var stat = (stats_list_map[stat_name] || '').replace('%', '');
+		if (stat === '') return;
+		statCalc[id].engrave.bonus[stat] = total[''] || 0;
+		statCalc[id].engrave.bonus[stat+'%'] = (total['%'] || 0) / 100;
+	});
+}
+/* Character engrave table - end */
+
 /* StatCalc init - start */
 // The parts start in turn once the page is ready, each on its own: one that fails doesn't stop the others
 $( document ).ready(function() {
-	[initAffectionTable, initStatCalc, initStatChart, initAffectionLink, initPotentialTable].forEach(function (init){
+	[initAffectionTable, initStatCalc, initStatChart, initAffectionLink, initPotentialTable, initEngraveTable].forEach(function (init){
 		try { init(); }
 		catch (error) { setTimeout(function(){ throw error; }); }
 	});

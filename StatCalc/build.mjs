@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
-export const sources = ['calc.js', 'table.js', 'chart.js', 'affection.js', 'potential.js', 'init.js'];
+export const sources = ['calc.js', 'table.js', 'chart.js', 'affection.js', 'potential.js', 'engrave.js', 'init.js'];
 export const output = path.join(dir, 'dist', 'StatCalc.js');
 
 const text = file => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');

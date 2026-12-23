@@ -154,7 +154,8 @@ function equipmentControl(index, item){
 			}
 		}
 		else {
-			var imgsrc = item.image.split('/');
+			// A quote in the page's image address would end the attributes it goes into
+			var imgsrc = item.image.replace(/"/g, '%22').split('/');
 			filename = imgsrc.pop();
 			hash = imgsrc.pop();
 		}
@@ -265,6 +266,9 @@ function initStats(scope, statTable, id){
 	statCalc[id].potential = {};
 	statCalc[id].potential.level = {};
 	statCalc[id].potential.bonus = {};
+
+	statCalc[id].engrave = {};
+	statCalc[id].engrave.bonus = {};
 
 	statCalc[id].current = {};
 
@@ -415,28 +419,32 @@ function statTableRecalc(statTable){
 													statName,
 													statCalc[id].stats[statName+'_min'],
 													statCalc[id].stats[statName+'_max'],
-													statCalc[id].equipment.bonus[statName+'%'],
-													statCalc[id].equipment.bonus[statName] + statCalc[id].weapon.bonus[statName] + statCalc[id].affection.bonus[statName] + ((statCalc[id].gear.bonus[statName] !== undefined)?statCalc[id].gear.bonus[statName]:0) + ((statCalc[id].potential.bonus[statName] !== undefined)?statCalc[id].potential.bonus[statName]:0),
+													sumBonus(id, statName+'%'),
+													sumBonus(id, statName)
 												);
 		statTable.find(".stat-"+statName).html(statCalc[id].current[statName] );
 	});
 
-	['crit_damage', 'crit_rate', 'accuracy', 'evasion', 'cc_str', 'cc_res', 'crit_res', 'critdamage_res', 'healing_inc', 'attack_speed', 'stability'].forEach(function (statName){
-		statCalc[id].current[statName] = addBonus( statCalc[id].stats[statName],
-													statCalc[id].equipment.bonus[statName+'%'] + statCalc[id].gear.bonus[statName+'%'],
-													statCalc[id].equipment.bonus[statName] + statCalc[id].gear.bonus[statName] );
+	['crit_damage', 'crit_rate', 'accuracy', 'evasion', 'cc_str', 'cc_res', 'crit_res', 'critdamage_res', 'healing_inc', 'attack_speed', 'stability', 'regen_cost'].forEach(function (statName){
+		statCalc[id].current[statName] = addBonus( statCalc[id].stats[statName], sumBonus(id, statName+'%'), sumBonus(id, statName) );
 		statTable.find(".stat-"+statName).html(statCalc[id].current[statName]);
 	});
 
 
 	//secondary values
 	statCalc[id].stats.damage_floor = statCalc[id].stats.stability * 10000 / (statCalc[id].stats.stability + 1000) + 2000;
-	statCalc[id].stats.one_cost_time = 10000 / statCalc[id].stats.regen_cost;
+	statCalc[id].stats.one_cost_time = 10000 / statCalc[id].current.regen_cost;
 
 
 	statTable.find("[class^=stat-]").each(function () {
 		$(this).attr("title", statTooltip(id, $(this).attr('class').match (/(^|\s)stat-\S+/g)[0].substring(5)));
 	});
+}
+
+
+// Everything that adds to a stat, or to its percentage (statName+'%')
+function sumBonus(id, statName){
+	return ['equipment', 'gear', 'weapon', 'affection', 'potential', 'engrave'].reduce(function (sum, source){return sum + (statCalc[id][source].bonus[statName] || 0);}, 0);
 }
 
 
@@ -449,11 +457,16 @@ function statTooltip(id, statName){
 	tooltip += (typeof statCalc[id].gear.bonus[statName] !== 'undefined' && statCalc[id].gear.bonus[statName] > 0) ? '\r\nGear: ' + statCalc[id].gear.bonus[statName] : '';
 	tooltip += (typeof statCalc[id].weapon.bonus[statName] !== 'undefined' && statCalc[id].weapon.bonus[statName] > 0) ? '\r\nWeapon: ' + statCalc[id].weapon.bonus[statName] : '';
 	tooltip += (typeof statCalc[id].affection.bonus[statName] !== 'undefined' && statCalc[id].affection.bonus[statName] > 0) ? '\r\nAffection: ' + statCalc[id].affection.bonus[statName] : '';
-	tooltip += (typeof statCalc[id].potential.bonus[statName] !== 'undefined' && statCalc[id].potential.bonus[statName] > 0) ? '\r\Potential: ' + statCalc[id].potential.bonus[statName] : '';
+	tooltip += (typeof statCalc[id].potential.bonus[statName] !== 'undefined' && statCalc[id].potential.bonus[statName] > 0) ? '\r\nPotential: ' + statCalc[id].potential.bonus[statName] : '';
+	tooltip += (typeof statCalc[id].engrave.bonus[statName] !== 'undefined' && statCalc[id].engrave.bonus[statName] > 0) ? '\r\nMindscape Bloom: ' + statCalc[id].engrave.bonus[statName] : '';
 
-	if (stats_list.indexOf(statName) < 4)
+	if (statName in rarity_bonus) {
+		var flat_total = totalStat(statCalc[id].stats.level, statCalc[id].stats.rarity, statName, statCalc[id].stats[statName+'_min'], statCalc[id].stats[statName+'_max'], 0, sumBonus(id, statName));
 		tooltip += (statCalc[id].equipment.bonus[statName+'%'] > 0) ? '\r\nEquipment: ' + statCalc[id].equipment.bonus[statName+'%']+'%'
-		+ ' ('+ (parseInt(totalStat(statCalc[id].stats.level, statCalc[id].stats.rarity, statName, statCalc[id].stats[statName+'_min'], statCalc[id].stats[statName+'_max'], statCalc[id].equipment.bonus[statName+'%'], statCalc[id].equipment.bonus[statName] + statCalc[id].weapon.bonus[statName] + statCalc[id].affection.bonus[statName] + statCalc[id].gear.bonus[statName]))-parseInt(totalStat(statCalc[id].stats.level, statCalc[id].stats.rarity, statName, statCalc[id].stats[statName+'_min'], statCalc[id].stats[statName+'_max'], 0, statCalc[id].equipment.bonus[statName] + statCalc[id].weapon.bonus[statName] + statCalc[id].affection.bonus[statName] + statCalc[id].gear.bonus[statName]))) +')' : '';
+		+ ' ('+ (addBonus( flat_total, statCalc[id].equipment.bonus[statName+'%'], 0 ) - flat_total) +')' : '';
+		tooltip += (statCalc[id].engrave.bonus[statName+'%'] > 0) ? '\r\nMindscape Bloom: ' + statCalc[id].engrave.bonus[statName+'%']+'%'
+		+ ' ('+ (addBonus( flat_total, statCalc[id].engrave.bonus[statName+'%'], 0 ) - flat_total) +')' : '';
+	}
 	else
 		tooltip += (statCalc[id].equipment.bonus[statName+'%'] > 0) ? '\r\nEquipment: ' + statCalc[id].equipment.bonus[statName+'%']+'%'
 		+ ' ('+ (addBonus( statCalc[id].stats[statName], statCalc[id].equipment.bonus[statName+'%'], 0 )) +')' : '';
@@ -467,15 +480,13 @@ function statTooltip(id, statName){
 
 
 function totalStat(level,rarity,statName,val1,val100,bonus_percent,bonus_flat){
-	var stat_value = calcStat(level,rarity,statName,val1,val100);
-	stat_value = (stat_value+bonus_flat)*(1 + bonus_percent/100);
-
-	return Math.ceil(stat_value);
+	return addBonus(calcStat(level,rarity,statName,val1,val100), bonus_percent, bonus_flat);
 }
 
 
+// Multiplied in whole 1/10000, as sums of percentages like 0.29 aren't exact and rounding up would add 1
 function addBonus(stat_value,bonus_percent,bonus_flat){
-	return Math.ceil((stat_value+bonus_flat)*(1 + bonus_percent/100));
+	return Math.ceil((stat_value+bonus_flat) * (10000 + Math.round(bonus_percent*100)) / 10000);
 }
 
 

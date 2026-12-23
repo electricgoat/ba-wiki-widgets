@@ -32,6 +32,13 @@ function initStatChart(){
 		controlsTable.find(".affection-controls > .affection input").on("change", function(){affectionChartUpdate($(this).closest("div.affection"));affectionRecalc();statTablesRecalc();});
 		controlsTable.find(".affection-icon").on("click", function(){affectionChartToggle($(this).closest("div.affection"));affectionRecalc();statTablesRecalc();});
 
+		// Engrave, up to the highest level of any row
+		var engrave = controlsTable.find(".affection-controls > .engrave");
+		var engrave_cap = Math.max.apply(null, $(".statchart .engrave").map(function(){return $(this).attr('data-max-level');}).get().concat(0));
+		engrave.append('<input type="number" value="'+engrave_cap+'" step="1" min="0" max="'+engrave_cap+'">');
+		engrave.find("input").on("change", function(){engrave.addClass('active').removeClass('inactive');engraveChartLevel(inputNumber($(this), 0, engrave_cap, engrave_cap, true));statTablesRecalc();});
+		engrave.find(".engrave-icon").on("click", function(){engrave.toggleClass('active inactive');engraveChartLevel(engrave.hasClass("inactive") ? 0 : engrave.find("input").val());statTablesRecalc();});
+
 		bindStatControls(controlsTable);
 	 }
 
@@ -42,6 +49,7 @@ function initStatChart(){
 		$(this).attr('id',id);
 
 		initStats($(this), $(this), id);
+		statCalc[id].engrave.levels = engraveLevels($(this).find(".engrave"));
 
 		if (!hasNull(statCalc[id].stats))
 		{
@@ -139,5 +147,11 @@ function affectionChartLevel (type, level){
 		if (type == 'main') statCalc[id].affection.main_level = level;
 		else for (var i = 0; i < statCalc[id].affection.alt_level.length; i++) statCalc[id].affection.alt_level[i] = level;
 	});
+}
+
+
+// Every row's Engrave level, each counting no more levels than its student has
+function engraveChartLevel (level){
+	Object.keys(statCalc).forEach(function (id){engraveLink(id, statCalc[id].engrave.levels, level);});
 }
 /* Character stat chart - end */

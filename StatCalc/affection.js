@@ -49,7 +49,7 @@ function affectionChange (affectionTable, level, call_statCalc){
 	var effective_bonus = affectionGetBonus(affectionTable.attr('data-character-id'), level);
 
 	$.each( effective_bonus, function(stat_name, stat_value){
-		html_out += '<b>' + stat_name + '</b>' + ' +' + stat_value + ', ';
+		html_out += $('<b>').text(stat_name).prop('outerHTML') + ' +' + stat_value + ', ';
 	});
 
 	affection_data[affectionTable.attr('data-character-id')].current = effective_bonus;

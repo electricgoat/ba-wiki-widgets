@@ -63,13 +63,15 @@ const helpers = `(() => {
         level: () => (__T.table() || __T.chart()).querySelector('.stattable-level'),
         affection: n => document.querySelectorAll('.character-affectiontable .affection-level input')[n],
         potential: () => document.querySelector('.character-potentialtable .potential-level-attack input'),
-        // What a character page shows: every stat, the boxes, the affection totals and the potential bonuses
+        engrave: () => document.querySelector('.character-engravetable .engrave-level input'),
+        // What a character page shows: every stat, the boxes, the affection and Engrave totals and the potential bonuses
         observe: full => {
             const t = __T.table(), o = {};
             o.stats = t ? [...t.querySelectorAll('[class^="stat-"]')].map(e => text(e) + '[' + e.className + ']').join('/') : null;
             o.level = __T.level() ? __T.level().value : null;
             o.affection = [...document.querySelectorAll('.character-affectiontable')].map(a => ((a.querySelector('.affection-level input') || {}).value ?? '-') + ' ' + text(a.querySelector('.affection-total'))).join(' | ');
             o.potential = [...document.querySelectorAll('.character-potentialtable')].map(p => ['attack', 'hp', 'healing'].map(s => ((p.querySelector('.potential-level-' + s + ' input') || {}).value ?? '-') + ' ' + text(p.querySelector('.potential-bonus-' + s))).join(', ')).join(' | ');
+            o.engrave = [...document.querySelectorAll('.character-engravetable')].map(e => ((e.querySelector('.engrave-level input') || {}).value ?? '-') + ' ' + text(e.querySelector('.engrave-total'))).join(' | ');
             if (full) {
                 o.controls = t ? t.querySelector('.stattable-controls').innerHTML : null;
                 o.tooltips = t ? [...t.querySelectorAll('[class^="stat-"]')].map(e => e.getAttribute('title')).join(' | ') : null;
@@ -178,6 +180,13 @@ async function characterPage() {
         await act(`const p = document.querySelector('.character-potentialtable'); __T.reveal(p.querySelector('.level')); p.querySelector('.level[data-level="10"] .stat[data-stat="attack"]').click()`);
         o.potentialCell10 = await observe();
     }
+    if (await evaluate(`!!__T.engrave()`)) {
+        await act(`__T.focus(__T.engrave())`); await press('Backspace'); o.engraveCleared = await observe();
+        await type('45'); o.engrave45 = await observe(); await press('Tab'); o.engrave45Tab = await observe();
+        await act(`__T.focus(__T.engrave())`); await type('99'); o.engrave99 = await observe(); await press('Tab'); o.engrave99Tab = await observe(true);
+        await act(`const e = document.querySelector('.character-engravetable'); __T.reveal(e.querySelector('.level')); e.querySelector('.level[data-level="20"]').click()`);
+        o.engraveRow20 = await observe();
+    }
     return o;
 }
 
@@ -203,6 +212,11 @@ async function chart() {
     await act(`__T.set(${c}.querySelector('.affection-alt input'), '50')`);
     await step('mainAffectionOff', `${c}.querySelector('.affection-main .affection-icon').click()`);
     await step('mainAffectionOn', `${c}.querySelector('.affection-main .affection-icon').click()`);
+    if (await evaluate(`!!${c}.querySelector('.engrave input')`)) {
+        await step('engraveOn', `${c}.querySelector('.engrave .engrave-icon').click()`);
+        await step('engrave20', `__T.set(${c}.querySelector('.engrave input'), '20')`);
+        await step('engraveOff', `${c}.querySelector('.engrave .engrave-icon').click()`);
+    }
     await act(`[...document.querySelectorAll('#charactertable tr:first-child th')].find(t => t.textContent.trim() == 'Attack').click()`);
     await wait(300); o.sortedByAttack = await evaluate(`__T.visible()`);
     await act(`const i = document.querySelector('#table-search'); i.value = 'Shiroko'; i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new KeyboardEvent('keyup', {bubbles: true}))`);
