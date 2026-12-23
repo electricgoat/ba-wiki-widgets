@@ -79,66 +79,6 @@ $(document).ready(function () {
 });
 
 
-/* TopNav tabs replacement - start */
-$(document).ready(function () {
-    const topNav = $('#top-nav');
-    if (topNav.length === 0) return; //no top-nav
-
-    const skin = mw.config.get('skin');
-    let targetList, mainItem, discussionItem;
-    if (skin === 'vector') {
-        targetList = $('.vector-menu-content-list');
-        mainItem = targetList.find('#ca-nstab-main');
-        discussionItem = targetList.find('#ca-talk');
-    } else if (skin === 'minerva') {
-        targetList = $('#p-associated-pages');
-        mainItem = targetList.find('.minerva__tab.selected');
-        discussionItem = targetList.find('.minerva__tab a[data-event-name="tabs.talk"]').closest('li');
-    }
-
-    if (targetList.length === 0) {
-        topNav.show();
-        return; //yes top-nav, no skin-specific menu; fallback to content buttons
-    }
-
-    let mainItemProcessed = false;
-
-    topNav.find('.top-nav-button').each(function () {
-        const button = $(this);
-        const link = button.find('a');
-        const accessKey = button.data('accesskey');
-
-        if (link.hasClass('selflink') && mainItem.length > 0) {
-            mainItem.find('a').text(link.text()).attr('title', link.attr('title'));
-            if (accessKey) mainItem.find('a').attr('accesskey', accessKey).attr('title', `${link.attr('title')} [alt-shift-${accessKey}]`);
-            mainItemProcessed = true;
-            return;
-        }
-        
-        const listItem = $('<li></li>').addClass(skin === 'vector' ? 'mw-list-item' : 'minerva__tab');
-        const newLink = $('<a></a>', {
-            href: link.attr('href'),
-            title: link.attr('title'),
-            text: link.text()
-        });
-
-        if (accessKey) {
-            newLink.attr('accesskey', accessKey);
-            newLink.attr('title', `${link.attr('title')} [alt-shift-${accessKey}]`);
-        }
-
-        listItem.append(newLink);
-        listItem.insertBefore(mainItemProcessed ? discussionItem : mainItem);
-    });
-
-    topNav.remove();
-});
-/* TopNav tabs replacement - end */
-
-
-/* Character stat calc & affection table */
-mw.loader.load( '/wiki/MediaWiki:StatCalc.js?action=raw&ctype=text/javascript' );
-
 
 /* Character birthdays - start */
 function initBirthdays() {
@@ -146,7 +86,7 @@ function initBirthdays() {
     const monthIndex = month => months.indexOf(month);
     var birthdays = [];
     var data_out = [];
-    var html_out = '';
+    var links = [];
     var raw_data = $('#character-birthdays').attr('data-birthdays').split('&').filter(Boolean);
 
     raw_data.forEach(function(character) {
@@ -177,9 +117,9 @@ function initBirthdays() {
         }
     }
     data_out.forEach(function(character) {
-        html_out += '<a href="/wiki/' + character[0] + '">' + character[2] + '&nbsp;(' + character[1].replace(' ', '&nbsp;') + ')</a>';
+        links.push($('<a>').attr('href', '/wiki/' + character[0]).text(character[2] + '\u00a0(' + character[1].replace(' ', '\u00a0') + ')'));
     });
-    $('#character-birthdays').append(html_out).css("display", "");
+    $('#character-birthdays').append(links).css("display", "");
 }
 /* Character birthdays - end */
 
@@ -202,7 +142,7 @@ function initCharacterVoice(){
 function playCharacterVoice(){
     var voice = $(".character td.character-voice");
     if (voice.find('audio').length == 0) {
-        voice.append('<audio class="voice-clip" src="'+voice.attr('data-voice')+'"></audio>');
+        voice.append($('<audio class="voice-clip">').attr('src', voice.attr('data-voice')));
         voice.find('audio')[0].volume=0.6;
     }
     voice.find('audio')[0].play();
@@ -225,7 +165,8 @@ function initCharacterVideo(element) {
     var container = element.find('div.video');
     if (!container.attr('data-video-initialized')) {
         var video_src = container.attr('data-videosrc');
-        container.html('<video autoplay loop playsinline><source src="'+video_src+'" type="video/webm" /></video>');
+        var source = $('<source>').attr({src: video_src, type: 'video/webm'});
+        container.html($('<video autoplay loop playsinline>').append(source));
         container.on("click", function(){playToggle(container)});
         container.attr('data-video-initialized', true);
     }
@@ -251,9 +192,5 @@ $(document).ready(function() {
         }
     });
 });
-
-
-/* XP tables */
-mw.loader.load( '/wiki/MediaWiki:XPtable.js?action=raw&ctype=text/javascript' );
 
 /*</pre>*/
