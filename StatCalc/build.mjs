@@ -46,7 +46,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) == path.resolve(process.ar
         const diff = spawnSync('git', ['-c', 'core.autocrlf=false', 'diff', '--no-index', '--ignore-blank-lines', '--', live, 'build.js'], {cwd: tmp, stdio: 'inherit'});
         fs.rmSync(tmp, {recursive: true, force: true});
         console.log(diff.status ? `\nThe build differs from ${revision.title}, revision ${revision.revid} (${revision.timestamp}).` : `The build is ${revision.title}, revision ${revision.revid} (${revision.timestamp}), blank lines aside.`);
-        process.exit(diff.status ? 1 : 0);
+        // Not process.exit(): soon after a fetch it crashes Node on Windows
+        process.exitCode = diff.status ? 1 : 0;
     }
     else {
         fs.mkdirSync(path.dirname(output), {recursive: true});

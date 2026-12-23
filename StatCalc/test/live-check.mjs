@@ -78,9 +78,10 @@ const helpers = `(() => {
             }
             return o;
         },
-        // Every row of the chart: its stats with their rank classes
+        // Every cell of the chart, by row and stat: its text, rank classes and tooltip
         rows: () => Object.fromEntries([...document.querySelectorAll('#charactertable tr.stattable-stats')].map(r =>
-            [r.getAttribute('data-character-name'), [...r.querySelectorAll('[class^="stat-"]')].map(c => c.textContent.trim() + (c.className.match(/ (rank|percentile)-\\S+/g) || []).join('')).join('/')])),
+            [r.getAttribute('data-character-name'), Object.fromEntries([...r.querySelectorAll('[class^="stat-"]')].map(c =>
+                [c.classList[0].slice(5), c.textContent.trim() + (c.className.match(/ (rank|percentile)-\\S+/g) || []).join('') + ' [' + c.title + ']']))])),
         visible: () => [...document.querySelectorAll('#charactertable tr.stattable-stats')].filter(r => r.offsetParent !== null).map(r => r.getAttribute('data-character-name')).join(', '),
         set: (e, value) => { e.value = value; e.dispatchEvent(new Event('change', {bubbles: true})); },
         // Opens the section a skin collapses (Minerva) and the collapsed table around an element
@@ -266,10 +267,10 @@ function differences(a, b, prefix = '') {
         const x = a?.[key], y = b?.[key];
         if (x && y && typeof x == 'object' && typeof y == 'object') out.push(...differences(x, y, prefix + key + ': '));
         else if (x !== y) {
-            // Long values from a little before where they part
+            // Long values from a little before where they part, a tooltip's line breaks as \r\n
             const a = String(x), b = String(y);
             let at = 0; while (at < a.length && a[at] === b[at]) at++;
-            const from = Math.max(0, at - 40), cut = s => (from ? '…' : '') + s.slice(from, from + 160) + (s.length > from + 160 ? '…' : '');
+            const from = Math.max(0, at - 40), cut = s => (from ? '…' : '') + s.slice(from, from + 160).replace(/\r/g, '\\r').replace(/\n/g, '\\n') + (s.length > from + 160 ? '…' : '');
             out.push(`${prefix}${key}: ${cut(a)} -> ${cut(b)}`);
         }
     }
