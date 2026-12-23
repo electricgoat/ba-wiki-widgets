@@ -111,8 +111,8 @@ const stats_list_map = {
 	'Critical Damage': 'crit_damage',
 	'Stability': 'stability',
 	'Firing Range': 'range',
-	'CC Strength': 'cc_str%',
-	'CC Resistance': 'cc_res%',
+	'CC Strength': 'cc_str',
+	'CC Resistance': 'cc_res',
 	'Attack Speed': 'attack_speed',
 	'Movement Speed': 'move_speed',
 	'Cost Recovery': 'regen_cost',
@@ -474,7 +474,7 @@ function statTooltip(id, statName){
 	}
 	else
 		tooltip += (statCalc[id].equipment.bonus[statName+'%'] > 0) ? '\r\nEquipment: ' + statCalc[id].equipment.bonus[statName+'%']+'%'
-		+ ' ('+ (addBonus( statCalc[id].stats[statName], statCalc[id].equipment.bonus[statName+'%'], 0 )) +')' : '';
+		+ ' ('+ (addBonus( statCalc[id].stats[statName], statCalc[id].equipment.bonus[statName+'%'], sumBonus(id, statName) )) +')' : '';
 
 	if (statName == 'stability') tooltip += '\r\n——————————\r\nDamage floor: ' + (statCalc[id].stats.damage_floor / 100).toFixed(2) + '%';
 	if (statName == 'regen_cost') tooltip += '\r\n——————————\r\nSeconds per 1 cost: ' + (statCalc[id].stats.one_cost_time).toFixed(2);
@@ -1098,8 +1098,8 @@ function engraveTotals (levels, level){
 // Passes a level's totals to a stat table, for the stats it has
 function engraveLink (id, levels, level){
 	$.each(engraveTotals(levels, level), function(stat_name, total){
-		var stat = (stats_list_map[stat_name] || '').replace('%', '');
-		if (stat === '') return;
+		var stat = stats_list_map[stat_name];
+		if (typeof stat == 'undefined') return;
 		statCalc[id].engrave.bonus[stat] = total[''] || 0;
 		statCalc[id].engrave.bonus[stat+'%'] = (total['%'] || 0) / 100;
 	});

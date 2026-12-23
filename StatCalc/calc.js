@@ -110,8 +110,8 @@ const stats_list_map = {
 	'Critical Damage': 'crit_damage',
 	'Stability': 'stability',
 	'Firing Range': 'range',
-	'CC Strength': 'cc_str%',
-	'CC Resistance': 'cc_res%',
+	'CC Strength': 'cc_str',
+	'CC Resistance': 'cc_res',
 	'Attack Speed': 'attack_speed',
 	'Movement Speed': 'move_speed',
 	'Cost Recovery': 'regen_cost',
@@ -473,7 +473,7 @@ function statTooltip(id, statName){
 	}
 	else
 		tooltip += (statCalc[id].equipment.bonus[statName+'%'] > 0) ? '\r\nEquipment: ' + statCalc[id].equipment.bonus[statName+'%']+'%'
-		+ ' ('+ (addBonus( statCalc[id].stats[statName], statCalc[id].equipment.bonus[statName+'%'], 0 )) +')' : '';
+		+ ' ('+ (addBonus( statCalc[id].stats[statName], statCalc[id].equipment.bonus[statName+'%'], sumBonus(id, statName) )) +')' : '';
 
 	if (statName == 'stability') tooltip += '\r\n——————————\r\nDamage floor: ' + (statCalc[id].stats.damage_floor / 100).toFixed(2) + '%';
 	if (statName == 'regen_cost') tooltip += '\r\n——————————\r\nSeconds per 1 cost: ' + (statCalc[id].stats.one_cost_time).toFixed(2);

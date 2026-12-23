@@ -67,8 +67,8 @@ function engraveTotals (levels, level){
 // Passes a level's totals to a stat table, for the stats it has
 function engraveLink (id, levels, level){
 	$.each(engraveTotals(levels, level), function(stat_name, total){
-		var stat = (stats_list_map[stat_name] || '').replace('%', '');
-		if (stat === '') return;
+		var stat = stats_list_map[stat_name];
+		if (typeof stat == 'undefined') return;
 		statCalc[id].engrave.bonus[stat] = total[''] || 0;
 		statCalc[id].engrave.bonus[stat+'%'] = (total['%'] || 0) / 100;
 	});
