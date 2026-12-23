@@ -29,6 +29,8 @@ The character stat calculator of [Blue Archive Wiki](https://bluearchive.wiki) a
 
 A stat is `(base + flat bonuses) × (1 + percentages)`, rounded up, with the percentages of every source added together, as in the game: equipment, unique gear, unique weapon, affection, potential and Engrave (`sumBonus` in calc.js). `addBonus` multiplies in whole 1/10000, as the game does: in floating point 100 × 1.93 is a little over 193, and rounds up to 194.
 
+Critical Damage is counted in 1/100 of a percent, as in the game's data and like its bonuses (a T10 Hat gives 2000), and shown as a percentage in the tables and their tooltips (`statText`). The pages give its base in whole percent (`200%`, `200` on the chart), so `initStats` multiplies it by 100.
+
 A unique gear has one or two bonuses, each a stat and a flat value, CC Strength included: `data-stat-t1` and `data-stat-t1-value`, then `data-stat-t1-2` and `data-stat-t1-2-value`. Bonuses to stats the calculator doesn't have (Explosive Efficiency, Healing Dealt, ...) aren't counted.
 
 ## Loading

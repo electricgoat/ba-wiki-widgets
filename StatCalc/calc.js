@@ -210,7 +210,7 @@ function initStats(scope, statTable, id){
 	statCalc[id].stats.accuracy		= parseInt(statTable.find(".stat-accuracy").html()) > 0 ? parseInt(statTable.find(".stat-accuracy").html()) : null;
 	statCalc[id].stats.evasion		= parseInt(statTable.find(".stat-evasion").html()) > 0 ? parseInt(statTable.find(".stat-evasion").html()) : null;
 	statCalc[id].stats.crit_rate	= parseInt(statTable.find(".stat-crit_rate").html()) > 0 ? parseInt(statTable.find(".stat-crit_rate").html()) : null;
-	statCalc[id].stats.crit_damage	= parseInt(statTable.find(".stat-crit_damage").html()) > 0 ? parseInt(statTable.find(".stat-crit_damage").html()) : null;
+	statCalc[id].stats.crit_damage	= parseInt(statTable.find(".stat-crit_damage").html()) > 0 ? parseInt(statTable.find(".stat-crit_damage").html()) * 100 : null;
 	statCalc[id].stats.stability	= parseInt(statTable.find(".stat-stability").html()) > 0 ? parseInt(statTable.find(".stat-stability").html()) : null;
 	statCalc[id].stats.range		= parseInt(statTable.find(".stat-range").html()) > 0 ? parseInt(statTable.find(".stat-range").html()) : null;
 	statCalc[id].stats.cc_str		= parseInt(statTable.find(".stat-cc_str").html()) > 0 ? parseInt(statTable.find(".stat-cc_str").html()) : null;
@@ -431,7 +431,7 @@ function statTableRecalc(statTable){
 
 	['crit_damage', 'crit_rate', 'accuracy', 'evasion', 'cc_str', 'cc_res', 'crit_res', 'critdamage_res', 'healing_inc', 'attack_speed', 'stability', 'regen_cost'].forEach(function (statName){
 		statCalc[id].current[statName] = addBonus( statCalc[id].stats[statName], sumBonus(id, statName+'%'), sumBonus(id, statName) );
-		statTable.find(".stat-"+statName).html(statCalc[id].current[statName]);
+		statTable.find(".stat-"+statName).html(statText(statName, statCalc[id].current[statName]));
 	});
 
 
@@ -452,17 +452,23 @@ function sumBonus(id, statName){
 }
 
 
+// Critical Damage is counted in 1/100 of a percent, like its bonuses, and shown as a percentage
+function statText(statName, value){
+	return statName == 'crit_damage' ? value / 100 + '%' : value;
+}
+
+
 function statTooltip(id, statName){
 	var tooltip = '';
 
 	tooltip += (typeof statCalc[id].stats[statName+'_min'] !== 'undefined' && statCalc[id].stats[statName+'_min'] > 0) ? 'Base: ' + calcStat(statCalc[id].stats.level, statCalc[id].stats.rarity, statName, statCalc[id].stats[statName+'_min'], statCalc[id].stats[statName+'_max']) : '';
-	tooltip += (typeof statCalc[id].stats[statName] !== 'undefined' && statCalc[id].stats[statName] > 0) ? 'Base: ' + statCalc[id].stats[statName] : '';
-	tooltip += (typeof statCalc[id].equipment.bonus[statName] !== 'undefined' && statCalc[id].equipment.bonus[statName] > 0) ? '\r\nEquipment: ' + statCalc[id].equipment.bonus[statName] : '';
-	tooltip += (typeof statCalc[id].gear.bonus[statName] !== 'undefined' && statCalc[id].gear.bonus[statName] > 0) ? '\r\nGear: ' + statCalc[id].gear.bonus[statName] : '';
-	tooltip += (typeof statCalc[id].weapon.bonus[statName] !== 'undefined' && statCalc[id].weapon.bonus[statName] > 0) ? '\r\nWeapon: ' + statCalc[id].weapon.bonus[statName] : '';
-	tooltip += (typeof statCalc[id].affection.bonus[statName] !== 'undefined' && statCalc[id].affection.bonus[statName] > 0) ? '\r\nAffection: ' + statCalc[id].affection.bonus[statName] : '';
-	tooltip += (typeof statCalc[id].potential.bonus[statName] !== 'undefined' && statCalc[id].potential.bonus[statName] > 0) ? '\r\nPotential: ' + statCalc[id].potential.bonus[statName] : '';
-	tooltip += (typeof statCalc[id].engrave.bonus[statName] !== 'undefined' && statCalc[id].engrave.bonus[statName] > 0) ? '\r\nMindscape Bloom: ' + statCalc[id].engrave.bonus[statName] : '';
+	tooltip += (typeof statCalc[id].stats[statName] !== 'undefined' && statCalc[id].stats[statName] > 0) ? 'Base: ' + statText(statName, statCalc[id].stats[statName]) : '';
+	tooltip += (typeof statCalc[id].equipment.bonus[statName] !== 'undefined' && statCalc[id].equipment.bonus[statName] > 0) ? '\r\nEquipment: ' + statText(statName, statCalc[id].equipment.bonus[statName]) : '';
+	tooltip += (typeof statCalc[id].gear.bonus[statName] !== 'undefined' && statCalc[id].gear.bonus[statName] > 0) ? '\r\nGear: ' + statText(statName, statCalc[id].gear.bonus[statName]) : '';
+	tooltip += (typeof statCalc[id].weapon.bonus[statName] !== 'undefined' && statCalc[id].weapon.bonus[statName] > 0) ? '\r\nWeapon: ' + statText(statName, statCalc[id].weapon.bonus[statName]) : '';
+	tooltip += (typeof statCalc[id].affection.bonus[statName] !== 'undefined' && statCalc[id].affection.bonus[statName] > 0) ? '\r\nAffection: ' + statText(statName, statCalc[id].affection.bonus[statName]) : '';
+	tooltip += (typeof statCalc[id].potential.bonus[statName] !== 'undefined' && statCalc[id].potential.bonus[statName] > 0) ? '\r\nPotential: ' + statText(statName, statCalc[id].potential.bonus[statName]) : '';
+	tooltip += (typeof statCalc[id].engrave.bonus[statName] !== 'undefined' && statCalc[id].engrave.bonus[statName] > 0) ? '\r\nMindscape Bloom: ' + statText(statName, statCalc[id].engrave.bonus[statName]) : '';
 
 	if (statName in rarity_bonus) {
 		var flat_total = totalStat(statCalc[id].stats.level, statCalc[id].stats.rarity, statName, statCalc[id].stats[statName+'_min'], statCalc[id].stats[statName+'_max'], 0, sumBonus(id, statName));
