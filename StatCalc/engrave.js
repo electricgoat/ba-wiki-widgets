@@ -27,9 +27,9 @@ function engraveChange (engraveTable, level){
 	var data = engrave_data[engraveTable.attr('id')];
 	data.level = level;
 
-	engraveTable.find(".engrave-total").html($.map(engraveTotals(data.levels, level), function(total, stat_name){
+	engraveTable.find(".engrave-total").html('<span>' + $.map(engraveTotals(data.levels, level), function(total, stat_name){
 		return $('<b>').text(stat_name).prop('outerHTML') + (('' in total) ? ' +' + total[''] : '') + (('%' in total) ? ' +' + total['%']/100 + '%' : '');
-	}).join(', '));
+	}).join(',</span> <span>') + '</span>');
 
 	//update StatCalc if present
 	if (typeof statCalc['statTable-1'] !== 'undefined') {
