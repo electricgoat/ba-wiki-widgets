@@ -64,18 +64,16 @@ const helpers = `(() => {
         affection: n => document.querySelectorAll('.character-affectiontable .affection-level input')[n],
         potential: () => document.querySelector('.character-potentialtable .potential-level-attack input'),
         engrave: () => document.querySelector('.character-engravetable .engrave-level input'),
-        // What a character page shows: every stat, the boxes, the affection and Engrave totals and the potential bonuses
+        // What a character page shows: each stat (text, class, tooltip), the boxes, affection and Engrave totals, potential bonuses
         observe: full => {
             const t = __T.table(), o = {};
-            o.stats = t ? [...t.querySelectorAll('[class^="stat-"]')].map(e => text(e) + '[' + e.className + ']').join('/') : null;
+            o.stats = t ? Object.fromEntries([...t.querySelectorAll('[class^="stat-"]')].map(c =>
+                [c.classList[0].slice(5), text(c) + ' [' + c.className + '] [' + c.title + ']'])) : null;
             o.level = __T.level() ? __T.level().value : null;
             o.affection = [...document.querySelectorAll('.character-affectiontable')].map(a => ((a.querySelector('.affection-level input') || {}).value ?? '-') + ' ' + text(a.querySelector('.affection-total'))).join(' | ');
             o.potential = [...document.querySelectorAll('.character-potentialtable')].map(p => ['attack', 'hp', 'healing'].map(s => ((p.querySelector('.potential-level-' + s + ' input') || {}).value ?? '-') + ' ' + text(p.querySelector('.potential-bonus-' + s))).join(', ')).join(' | ');
             o.engrave = [...document.querySelectorAll('.character-engravetable')].map(e => ((e.querySelector('.engrave-level input') || {}).value ?? '-') + ' ' + text(e.querySelector('.engrave-total'))).join(' | ');
-            if (full) {
-                o.controls = t ? t.querySelector('.stattable-controls').innerHTML : null;
-                o.tooltips = t ? [...t.querySelectorAll('[class^="stat-"]')].map(e => e.getAttribute('title')).join(' | ') : null;
-            }
+            if (full) o.controls = t ? t.querySelector('.stattable-controls').innerHTML : null;
             return o;
         },
         // Every cell of the chart, by row and stat: its text, rank classes and tooltip
@@ -96,6 +94,14 @@ if (!browserPath) throw new Error('Set STATCALC_TEST_BROWSER to a Chrome or Edge
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'statcalc-browser-'));
 const browser = spawn(browserPath, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', '--hide-scrollbars',
     '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], {windowsHide: true, stdio: ['ignore', 'ignore', 'pipe']});
+const exited = new Promise(resolve => browser.on('exit', resolve));
+// However the check ends. The browser's child processes outlive it a little, and rmSync's maxRetries doesn't wait on Windows
+process.on('exit', () => {
+    browser.kill();
+    for (let i = 0; i < 100 && fs.existsSync(profile); i++) try { fs.rmSync(profile, {recursive: true, force: true}); } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); }
+    if (fs.existsSync(profile)) console.log('The browser profile could not be deleted: ' + profile);
+});
+process.on('SIGINT', () => process.exit(130));
 const endpoint = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Browser startup timeout')), 20000);
     browser.stderr.on('data', chunk => { const m = chunk.toString().match(/DevTools listening on (ws:\/\/\S+)/); if (m) { clearTimeout(timer); resolve(m[1]); } });
@@ -260,21 +266,28 @@ async function run(page, skin, which) {
     return {result, startup, errors};
 }
 
-// Everything that differs between two results, as "step: what: baseline -> candidate"
-function differences(a, b, prefix = '') {
+// Everything that differs between two results: where (its keys) and a line "step: what: baseline -> candidate"
+function differences(a, b, above = []) {
     const out = [];
     for (const key of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
-        const x = a?.[key], y = b?.[key];
-        if (x && y && typeof x == 'object' && typeof y == 'object') out.push(...differences(x, y, prefix + key + ': '));
+        const x = a?.[key], y = b?.[key], where = [...above, key];
+        if (x && y && typeof x == 'object' && typeof y == 'object') out.push(...differences(x, y, where));
         else if (x !== y) {
             // Long values from a little before where they part, a tooltip's line breaks as \r\n
             const a = String(x), b = String(y);
             let at = 0; while (at < a.length && a[at] === b[at]) at++;
             const from = Math.max(0, at - 40), cut = s => (from ? '…' : '') + s.slice(from, from + 160).replace(/\r/g, '\\r').replace(/\n/g, '\\n') + (s.length > from + 160 ? '…' : '');
-            out.push(`${prefix}${key}: ${cut(a)} -> ${cut(b)}`);
+            out.push({where, line: `${where.join(': ')}: ${cut(a)} -> ${cut(b)}`});
         }
     }
     return out;
+}
+
+// How many differences each stat has, then what else differs. Stats are three keys deep: step, "stats" or chart row, stat
+function byStat(diff) {
+    const count = list => Object.entries(Object.groupBy(list, d => d.where.at(-1))).map(([name, found]) => `${name} ${found.length}`).join(', ');
+    const other = count(diff.filter(d => d.where.length != 3));
+    return (count(diff.filter(d => d.where.length == 3)) || 'none') + (other && `; other: ${other}`);
 }
 
 console.log(`Baseline: ${baselineName}\nCandidate: ${served ? 'the script the wiki serves' : path.relative(process.cwd(), candidateFile)}\n`);
@@ -287,7 +300,8 @@ for (const {page, skin} of runs) {
     if (diff.length || thrown.length || broken) failed++;
     const values = JSON.stringify(b.result).length;
     console.log(`${diff.length || thrown.length || broken ? 'DIFF' : 'same'} ${page} / ${skin.name}: ${diff.length} differences` + (page == 'Characters StatChart' ? `, start-up ${a.startup} -> ${b.startup} ms` : '') + ` (${values} characters compared)`);
-    for (const line of diff.slice(0, 12)) console.log('     ' + line);
+    if (diff.length) console.log('     by stat: ' + byStat(diff));
+    for (const {line} of diff.slice(0, 12)) console.log('     ' + line);
     if (diff.length > 12) console.log(`     ... and ${diff.length - 12} more`);
     for (const e of thrown) console.log('     candidate threw: ' + e.text);
     if (broken) console.log('     actions that failed: ' + b.result.failedActions);
@@ -297,4 +311,5 @@ for (const {page, skin} of runs) {
 console.log(`\n${failed ? failed + ' of ' + runs.length + ' runs differ' : 'All ' + runs.length + ' runs match'}.`);
 ws.close();
 browser.kill();
-setTimeout(() => { try { fs.rmSync(profile, {recursive: true, force: true}); } catch {} process.exit(failed ? 1 : 0); }, 500);
+await exited;
+process.exit(failed ? 1 : 0);
